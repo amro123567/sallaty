@@ -1,6 +1,13 @@
 /* =========================================================
    SALLATY – CART (saved in the browser with localStorage)
    ========================================================= */
+const round2 = n => Math.round(n * 100) / 100;
+const DELIVERY_RULES = Object.assign({ FEE: 0, FREE_THRESHOLD: 0 }, (typeof CONFIG !== "undefined" && CONFIG.DELIVERY) || {});
+// Free delivery when the subtotal reaches the threshold; otherwise the normal fee.
+const deliveryFor = sub => (sub <= 0 || round2(sub) >= DELIVERY_RULES.FREE_THRESHOLD ? 0 : DELIVERY_RULES.FEE);
+// How much more the customer needs to add to unlock free delivery (0 = unlocked)
+const amountToFree = sub => Math.max(0, round2(DELIVERY_RULES.FREE_THRESHOLD - sub));
+
 const Cart = (() => {
   const KEY = "sallaty_cart_v1";
   let items = load();
@@ -62,7 +69,10 @@ const Cart = (() => {
         })
         .filter(Boolean);
     },
-    subtotal() { return this.lines().reduce((s, l) => s + l.lineTotal, 0); },
+    subtotal() { return round2(this.lines().reduce((s, l) => s + l.lineTotal, 0)); },
+    // Delivery fee, total and free-delivery progress (rules in CONFIG.DELIVERY)
+    delivery(sub = this.subtotal()) { return deliveryFor(sub); },
+    total(sub = this.subtotal()) { return round2(sub + deliveryFor(sub)); },
     savings() {
       return this.lines().reduce((s, l) =>
         s + (l.product.oldPrice > l.product.price ? (l.product.oldPrice - l.product.price) * l.qty : 0), 0);

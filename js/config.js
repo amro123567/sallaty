@@ -21,6 +21,14 @@ const CONFIG = {
 
   CURRENCY: "$",
 
+  // DELIVERY: orders with a subtotal of FREE_THRESHOLD or more get free delivery.
+  // Below that, FEE is added to the order. Change these two numbers any time –
+  // every text on the site and the WhatsApp message update automatically.
+  DELIVERY: {
+    FEE: 3,              // normal delivery fee (in CURRENCY)
+    FREE_THRESHOLD: 30   // free delivery from this subtotal and up
+  },
+
   INSTAGRAM: "https://instagram.com/",
 
   // "en" or "ar" – language shown on the first visit
@@ -33,15 +41,16 @@ const CONFIG = {
   CHRISTMAS_DATE: "2026-12-25T00:00:00+02:00",
 
   // Rotating messages in the top bar
+  // {threshold} and {fee} are replaced with the DELIVERY values above.
   ANNOUNCEMENTS: {
     en: [
-      "🚚 FREE delivery all over Lebanon",
+      "🚚 FREE delivery on orders over {threshold}",
       "🎄 Christmas offers up to 30% off",
       "💬 Order easily on WhatsApp",
       "💵 Cash on delivery"
     ],
     ar: [
-      "🚚 توصيل مجاني لكل لبنان",
+      "🚚 توصيل مجاني للطلبات فوق {threshold}",
       "🎄 عروض الميلاد حتى 30% حسم",
       "💬 اطلب بسهولة عبر واتساب",
       "💵 الدفع عند الاستلام"

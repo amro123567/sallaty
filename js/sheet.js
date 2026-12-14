@@ -77,7 +77,8 @@ const loadProducts = (() => {
       if (col(r, "description_ar")) ar.description = col(r, "description_ar");
       if (col(r, "features_ar")) ar.features = list(col(r, "features_ar"));
 
-      const images = list(col(r, "images"), /[|\n,]/).map(imageUrl);
+      // Separators: | , new line – and also links pasted back-to-back ("…/view/https://…")
+      const images = [...new Set(list(col(r, "images"), /[|\n,]|\/?\s*(?=https?:\/\/)/).map(imageUrl))];
       const stock = col(r, "in_stock");
       out.push({
         id: col(r, "id") || "row" + (idx + 2),
@@ -86,7 +87,7 @@ const loadProducts = (() => {
         price,
         oldPrice: num(col(r, "old_price")),
         offerEndsAt: normDate(col(r, "offer_ends")),
-        images: images.length ? images : ["assets/favicon.png"],
+        images: images.length ? images : ["assets/placeholder.svg"],
         shortDescription: col(r, "short_description"),
         description: col(r, "description") || col(r, "short_description"),
         features: list(col(r, "features")),

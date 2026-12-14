@@ -9,10 +9,17 @@ WHATSAPP_NUMBER: "96170000000",   // 961 + your number, no +, no spaces, no lead
 ```
 Examples: `70 123 456` → `"96170123456"` · `03 123 456` → `"9613123456"`
 
+## 🚚 Delivery fee & free-delivery threshold
+In `js/config.js`:
+```js
+DELIVERY: { FEE: 3, FREE_THRESHOLD: 30 },
+```
+Orders with a subtotal of `FREE_THRESHOLD` or more get free delivery; below that, `FEE` is added. The cart shows "Add $X more for free delivery", and the WhatsApp order includes the delivery line and final total. Every on-page text updates automatically (`{threshold}` / `{fee}` in `i18n.js` and `ANNOUNCEMENTS`). Only the `<meta>` descriptions at the top of the `.html` files have "$30" written in by hand, so update those too if you change the threshold.
+
 ## 📁 Files
 | File | What it's for |
 |---|---|
-| `js/config.js` | WhatsApp number, theme, Instagram, top-bar messages, delivery time, return policy |
+| `js/config.js` | WhatsApp number, theme, **delivery fee & free-delivery threshold**, Instagram, top-bar messages, delivery time, return policy |
 | `js/products.js` | **All products, categories and offer banners** |
 | `js/i18n.js` | All website text in English + Arabic |
 | `js/cart.js` / `js/main.js` | Site logic (no need to edit) |
@@ -104,6 +111,6 @@ To update it later, upload the changed files again (same names) and commit.
 **Custom domain (optional):** buy a domain such as `sallaty.shop`, add it under Settings → Pages → Custom domain, and follow GitHub's DNS instructions.
 
 ## How ordering works
-Customer adds to cart → fills in name, phone, governorate, area and address → presses **Send order on WhatsApp** → WhatsApp opens with the full order (items, variants, totals, order number) → they press send → you confirm the order and deliver it, cash on delivery.
+Customer adds to cart → fills in name, phone, governorate, area and address → presses **Send order on WhatsApp** → WhatsApp opens with the full order (items, variants, subtotal, delivery fee or FREE, total, order number) → they press send → you confirm the order and deliver it, cash on delivery.
 
 The language (EN/عربي), snow on/off, and cart are saved in the visitor's browser.

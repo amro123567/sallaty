@@ -1,6 +1,7 @@
 /* =========================================================
    SALLATY – TEXT / TRANSLATIONS (English + Arabic)
    Change any wording here.
+   {threshold} and {fee} are filled in from CONFIG.DELIVERY in config.js.
    ========================================================= */
 const I18N = {
   en: {
@@ -9,7 +10,10 @@ const I18N = {
     navOffers: "Offers", navShop: "Shop", navGifts: "Gifts", navFaq: "FAQ",
     openCart: "Open cart",
     footerAbout: "Sallaty is your online shop in Lebanon for gifts, decor, fashion and beauty — ordered in seconds on WhatsApp.",
-    freeDelivery: "Free delivery all over Lebanon", freeDeliverySub: "No minimum order, any area",
+    freeDelivery: "Free delivery on orders over {threshold}", freeDeliverySub: "All over Lebanon · {fee} delivery below {threshold}",
+    deliveryAllLebanon: "Delivery all over Lebanon",
+    addMoreForFree: "Add {amount} more for free delivery", freeUnlocked: "Free delivery unlocked!",
+    viewCart: "View cart", addedShort: "Added",
     shop: "Shop", allProducts: "All products", cart: "Cart", help: "Help", contact: "Contact us",
     waHello: "Hello Sallaty! I'd like to ask about your products 🎄",
     waAskProduct: "Hello Sallaty! I'm interested in",
@@ -47,11 +51,11 @@ const I18N = {
 
     /* Home page */
     heroEyebrow: "Christmas Collection 2026",
-    heroTitle: "Christmas Gifts, Delivered Free Across Lebanon",
-    heroSub: "Handpicked gifts, decor and treats for everyone you love. Order in seconds on WhatsApp and pay on delivery.",
+    heroTitle: "Christmas Gifts, Delivered Across Lebanon",
+    heroSub: "Handpicked gifts, decor and treats for everyone you love. Order in seconds on WhatsApp, pay on delivery — and get free delivery on orders over {threshold}.",
     shopOffers: "Shop offers", orderOnWa: "Order on WhatsApp",
     countdownLabel: "Countdown to Christmas", days: "Days", hours: "Hours", mins: "Min", secs: "Sec",
-    trust1: "Free delivery", trust1s: "All over Lebanon",
+    trust1: "Free delivery", trust1s: "On orders over {threshold}",
     trust2: "Cash on delivery", trust2s: "Pay when it arrives",
     trust3: "Fast WhatsApp support", trust3s: "We reply in minutes",
     trust4: "Quality guaranteed", trust4s: "Easy exchange",
@@ -64,12 +68,12 @@ const I18N = {
     giftsTitle: "Perfect Christmas Gifts 🎁", giftsSub: "Ready-to-give picks they'll actually love.",
     faqTitle: "Questions? We've got answers",
     faqQ1: "How long does delivery take?",
-    faqQ2: "Where do you deliver?", faqA2: "We deliver to every area in Lebanon — and delivery is always FREE, with no minimum order.",
+    faqQ2: "Where do you deliver?", faqA2: "We deliver to every area in Lebanon. Delivery is FREE on orders of {threshold} or more; below that it costs {fee}.",
     faqQ3: "How do I pay?", faqA3: "Cash on delivery. You pay the driver when your order arrives. No card needed.",
     faqQ4: "Can I return or exchange an item?",
     faqQ5: "How does ordering work?", faqA5: "Add products to your cart, fill in your address at checkout, and press “Send order on WhatsApp”. WhatsApp opens with your order ready — just press send and we'll confirm it.",
     stillQuestions: "Still have a question?",
-    cartTitle: "Your cart & checkout", cartPageSub: "Free delivery all over Lebanon · Cash on delivery",
+    cartTitle: "Your cart & checkout", cartPageSub: "Free delivery on orders over {threshold} · Cash on delivery",
     p404Title: "Oops! This page got lost in the snow", p404Sub: "The page you're looking for doesn't exist. Let's get you back to the shop."
   },
 
@@ -79,7 +83,10 @@ const I18N = {
     navOffers: "العروض", navShop: "المتجر", navGifts: "الهدايا", navFaq: "الأسئلة",
     openCart: "فتح السلة",
     footerAbout: "سلّتي متجرك الإلكتروني في لبنان للهدايا والزينة والأزياء والجمال — اطلب بثوانٍ عبر واتساب.",
-    freeDelivery: "توصيل مجاني لكل لبنان", freeDeliverySub: "بدون حد أدنى للطلب، لكل المناطق",
+    freeDelivery: "توصيل مجاني للطلبات فوق {threshold}", freeDeliverySub: "لكل لبنان · التوصيل {fee} للطلبات الأقل من {threshold}",
+    deliveryAllLebanon: "توصيل لكل لبنان",
+    addMoreForFree: "أضف {amount} بعد للحصول على توصيل مجاني", freeUnlocked: "حصلت على توصيل مجاني!",
+    viewCart: "عرض السلة", addedShort: "تمت الإضافة",
     shop: "المتجر", allProducts: "كل المنتجات", cart: "السلة", help: "مساعدة", contact: "تواصل معنا",
     waHello: "مرحبا سلّتي! بدي استفسر عن منتجاتكم 🎄",
     waAskProduct: "مرحبا سلّتي! أنا مهتم بـ",
@@ -116,11 +123,11 @@ const I18N = {
     orderNo: "رقم الطلب", reopenWa: "افتح واتساب مجدداً", clearCart: "تم – أفرغ السلة", cartCleared: "تم إفراغ السلة",
 
     heroEyebrow: "مجموعة الميلاد 2026",
-    heroTitle: "هدايا الميلاد، توصيل مجاني لكل لبنان",
-    heroSub: "هدايا وزينة مختارة بعناية لكل من تحب. اطلب بثوانٍ عبر واتساب وادفع عند الاستلام.",
+    heroTitle: "هدايا الميلاد، توصيل لكل لبنان",
+    heroSub: "هدايا وزينة مختارة بعناية لكل من تحب. اطلب بثوانٍ عبر واتساب، ادفع عند الاستلام، واحصل على توصيل مجاني للطلبات فوق {threshold}.",
     shopOffers: "تسوّق العروض", orderOnWa: "اطلب عبر واتساب",
     countdownLabel: "العد التنازلي للميلاد", days: "يوم", hours: "ساعة", mins: "دقيقة", secs: "ثانية",
-    trust1: "توصيل مجاني", trust1s: "لكل لبنان",
+    trust1: "توصيل مجاني", trust1s: "للطلبات فوق {threshold}",
     trust2: "الدفع عند الاستلام", trust2s: "ادفع عند الوصول",
     trust3: "دعم سريع عبر واتساب", trust3s: "نرد خلال دقائق",
     trust4: "جودة مضمونة", trust4s: "استبدال سهل",
@@ -133,12 +140,12 @@ const I18N = {
     giftsTitle: "هدايا الميلاد المثالية 🎁", giftsSub: "هدايا جاهزة سيحبونها فعلاً.",
     faqTitle: "عندك سؤال؟ عندنا الجواب",
     faqQ1: "كم يستغرق التوصيل؟",
-    faqQ2: "إلى أين توصلون؟", faqA2: "نوصل إلى كل المناطق في لبنان — والتوصيل دائماً مجاني وبدون حد أدنى للطلب.",
+    faqQ2: "إلى أين توصلون؟", faqA2: "نوصل إلى كل المناطق في لبنان. التوصيل مجاني للطلبات بقيمة {threshold} أو أكثر، وكلفته {fee} للطلبات الأقل.",
     faqQ3: "كيف أدفع؟", faqA3: "الدفع عند الاستلام. تدفع للسائق عند وصول طلبك، بدون بطاقة.",
     faqQ4: "هل يمكنني إرجاع أو استبدال منتج؟",
     faqQ5: "كيف أطلب؟", faqA5: "أضف المنتجات إلى السلة، املأ عنوانك عند إتمام الطلب، واضغط «أرسل الطلب عبر واتساب». سيفتح واتساب وطلبك جاهز — اضغط إرسال ونؤكده معك.",
     stillQuestions: "لا يزال لديك سؤال؟",
-    cartTitle: "سلتك وإتمام الطلب", cartPageSub: "توصيل مجاني لكل لبنان · الدفع عند الاستلام",
+    cartTitle: "سلتك وإتمام الطلب", cartPageSub: "توصيل مجاني للطلبات فوق {threshold} · الدفع عند الاستلام",
     p404Title: "عذراً! هذه الصفحة ضاعت في الثلج", p404Sub: "الصفحة التي تبحث عنها غير موجودة. لنعدك إلى المتجر."
   }
 };

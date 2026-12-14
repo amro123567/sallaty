@@ -14,10 +14,13 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
   };
   const LANG = store.get("sallaty_lang", CONFIG.DEFAULT_LANG) === "ar" ? "ar" : "en";
-  const T = k => (I18N[LANG] && I18N[LANG][k]) || I18N.en[k] || k;
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const money = n => CONFIG.CURRENCY + (Number.isInteger(+n) ? (+n).toString() : (+n).toFixed(2));
   const money2 = n => CONFIG.CURRENCY + (+n).toFixed(2); // always 2 decimals (WhatsApp message)
+  // Fill {threshold} / {fee} / {amount} in any text with the delivery settings from config.js
+  const fill = (s, vars = {}) => String(s).replace(/\{(threshold|fee|amount)\}/g, (_, k) =>
+    k === "threshold" ? money(DELIVERY_RULES.FREE_THRESHOLD) : k === "fee" ? money(DELIVERY_RULES.FEE) : (vars[k] ?? ""));
+  const T = (k, vars) => fill((I18N[LANG] && I18N[LANG][k]) || I18N.en[k] || k, vars);
   const P = (p, field) => (LANG === "ar" && p.ar && p.ar[field]) || p[field];
   const isOffer = p => typeof p.oldPrice === "number" && p.oldPrice > p.price;
   const discount = p => (isOffer(p) ? Math.round((1 - p.price / p.oldPrice) * 100) : 0);
@@ -28,6 +31,43 @@
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const page = document.body.dataset.page;
   const variantText = v => Object.keys(v || {}).map(k => `${k}: ${v[k]}`).join(", ");
+
+  /* ---------- Images ----------
+     Google Drive images can be requested at any width, so phones download
+     small files (srcset) instead of the full 1000px photo. */
+  const PLACEHOLDER = "assets/placeholder.svg";
+  const firstImg = p => (p.images && p.images[0]) || PLACEHOLDER;
+  const driveId = src => {
+    const m = String(src).match(/drive\.google\.com\/thumbnail\?id=([\w-]+)|googleusercontent\.com\/d\/([\w-]+)/);
+    return m ? m[1] || m[2] : null;
+  };
+  const driveAt = (id, w) => `https://drive.google.com/thumbnail?id=${id}&sz=w${w}`;
+  // <img> attributes: src + srcset/sizes (Drive) + lazy loading + fixed size (no layout shift)
+  function imgAttrs(src, { sizes = "100vw", w = 600, widths = [300, 500, 800, 1000], lazy = true, alt = "", size = 500 } = {}) {
+    const id = driveId(src);
+    const set = id ? ` srcset="${widths.map(x => `${driveAt(id, x)} ${x}w`).join(", ")}" sizes="${sizes}"` : "";
+    return `src="${esc(id ? driveAt(id, w) : src)}"${set} alt="${esc(alt)}" width="${size}" height="${size}" decoding="async"${lazy ? ' loading="lazy"' : ""}`;
+  }
+  const CARD_SIZES = "(max-width: 680px) 46vw, (max-width: 1020px) 31vw, 300px";
+
+  // Broken / missing image → retry once (Drive sometimes refuses bursts of requests), then placeholder
+  document.addEventListener("error", e => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement) || img.dataset.fallback === "done") return;
+    if (!img.dataset.fallback && driveId(img.currentSrc || img.src)) {
+      img.dataset.fallback = "retry";
+      setTimeout(() => {
+        const bust = u => u.replace(/&retry=1|$/, "&retry=1");
+        if (img.srcset) img.srcset = img.srcset.split(", ").map(s => { const [u, d] = s.split(" "); return `${bust(u)} ${d}`; }).join(", ");
+        img.src = bust(img.src);
+      }, 800 + Math.random() * 1200);
+      return;
+    }
+    img.dataset.fallback = "done";
+    img.removeAttribute("srcset");
+    img.src = PLACEHOLDER;
+    img.classList.add("img-missing");
+  }, true);
 
   function openWhatsApp(url) {
     const w = window.open(url, "_blank", "noopener");
@@ -80,7 +120,7 @@
       <a class="skip-link" href="#main">${T("skip")}</a>
       <div class="announce" role="region" aria-label="${T("announcements")}">
         <div class="announce-track" aria-live="polite">
-          ${msgs.map((m, i) => `<span class="announce-msg${i === 0 ? " is-active" : ""}">${esc(m)}</span>`).join("")}
+          ${msgs.map((m, i) => `<span class="announce-msg${i === 0 ? " is-active" : ""}">${esc(fill(m))}</span>`).join("")}
         </div>
       </div>
       <header class="site-header">
@@ -104,7 +144,7 @@
             <button class="icon-btn search-toggle" aria-label="${T("search")}" aria-expanded="false">${ICON.search}</button>
             <button class="lang-btn" id="lang-btn" lang="${LANG === "ar" ? "en" : "ar"}">${ICON.globe}<span>${LANG === "ar" ? "EN" : "عربي"}</span></button>
             <button class="icon-btn cart-btn" id="cart-btn" aria-label="${T("openCart")}">
-              ${ICON.cart}<span class="cart-badge" id="cart-badge">0</span>
+              ${ICON.cart}<span class="cart-badge" id="cart-badge" hidden>0</span>
             </button>
           </div>
         </div>
@@ -218,14 +258,33 @@
   function setFabMessage(msg) { const f = $("#wa-fab"); if (f) f.href = waUrl(msg); }
 
   /* ---------- Toast ---------- */
-  function toast(msg, type = "ok") {
+  function toast(msg, type = "ok", { sub = "", action = null, ms = 2600 } = {}) {
     const wrap = $("#toast-wrap");
+    $$(".toast", wrap).forEach(t => t.remove()); // one at a time – no stacking on small screens
     const el = document.createElement("div");
     el.className = `toast toast-${type}`;
-    el.innerHTML = `${type === "ok" ? ICON.check : ""}<span>${esc(msg)}</span>`;
+    el.innerHTML = `${type === "ok" ? ICON.check : ""}<span class="toast-text"><span>${esc(msg)}</span>${sub ? `<small>${esc(sub)}</small>` : ""}</span>` +
+      (action ? `<button type="button" class="toast-action">${esc(action.label)}</button>` : "");
+    if (action) $(".toast-action", el).addEventListener("click", () => { el.remove(); action.run(); });
     wrap.appendChild(el);
     requestAnimationFrame(() => el.classList.add("show"));
-    setTimeout(() => { el.classList.remove("show"); setTimeout(() => el.remove(), 300); }, 2600);
+    setTimeout(() => { el.classList.remove("show"); setTimeout(() => el.remove(), 300); }, ms);
+  }
+
+  // "Added to cart" feedback: toast with free-delivery progress + "View cart" button
+  function addedFeedback(btn) {
+    const left = amountToFree(Cart.subtotal());
+    toast(T("added"), "ok", {
+      sub: left > 0 ? T("addMoreForFree", { amount: money(left) }) : `🎉 ${T("freeUnlocked")}`,
+      action: { label: T("viewCart"), run: openDrawer },
+      ms: 3800
+    });
+    if (btn && !btn.classList.contains("is-added")) {
+      const html = btn.innerHTML;
+      btn.classList.add("is-added");
+      btn.innerHTML = `${ICON.check}<span>${T("addedShort")}</span>`;
+      setTimeout(() => { btn.classList.remove("is-added"); btn.innerHTML = html; }, 1600);
+    }
   }
 
   /* ---------- Cart drawer ---------- */
@@ -262,7 +321,7 @@
     const p = l.product;
     return `
       <li class="line" data-key="${esc(l.key)}">
-        <a href="product.html?id=${encodeURIComponent(p.id)}" class="line-img"><img src="${esc(p.images[0])}" alt="" width="72" height="72" loading="lazy"></a>
+        <a href="product.html?id=${encodeURIComponent(p.id)}" class="line-img" tabindex="-1" aria-hidden="true"><img ${imgAttrs(firstImg(p), { w: 200, widths: [], size: 72 })}></a>
         <div class="line-info">
           <a href="product.html?id=${encodeURIComponent(p.id)}" class="line-name">${esc(P(p, "name"))}</a>
           ${l.variants && Object.keys(l.variants).length ? `<span class="line-var">${esc(variantText(l.variants))}</span>` : ""}
@@ -274,9 +333,9 @@
               <button type="button" data-act="inc" aria-label="${T("increase")}">${ICON.plus}</button>
             </div>
             <button type="button" class="line-remove" data-act="remove" aria-label="${T("remove")} ${esc(P(p, "name"))}">${ICON.trash}${compact ? "" : `<span>${T("remove")}</span>`}</button>
+            <strong class="line-total">${money(l.lineTotal)}</strong>
           </div>
         </div>
-        <strong class="line-total">${money(l.lineTotal)}</strong>
       </li>`;
   }
 
@@ -293,14 +352,30 @@
     });
   }
 
-  function totalsHTML() {
-    const sub = Cart.subtotal(), save = Cart.savings();
+  // Progress towards free delivery ("Add $X more…" → "Free delivery unlocked!")
+  function freeDeliveryHTML(sub) {
+    const goal = DELIVERY_RULES.FREE_THRESHOLD;
+    if (!(goal > 0) || !(DELIVERY_RULES.FEE > 0)) return "";
+    const left = amountToFree(sub);
+    const pct = Math.min(100, Math.round((sub / goal) * 100));
     return `
+      <div class="free-progress${left ? "" : " is-unlocked"}" role="status">
+        <p>${ICON.truck}<span>${left
+          ? T("addMoreForFree", { amount: `<b>${money(left)}</b>` })
+          : `<b>${T("freeUnlocked")}</b> 🎉`}</span></p>
+        <div class="free-bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
+      </div>`;
+  }
+
+  function totalsHTML() {
+    const sub = Cart.subtotal(), save = Cart.savings(), fee = Cart.delivery(sub);
+    return `
+      ${freeDeliveryHTML(sub)}
       <dl class="totals">
         <div><dt>${T("subtotal")}</dt><dd>${money(sub)}</dd></div>
         ${save > 0 ? `<div class="totals-save"><dt>${T("youSave")}</dt><dd>−${money(save)}</dd></div>` : ""}
-        <div><dt>${T("delivery")}</dt><dd class="free">${T("free")} 🚚</dd></div>
-        <div class="totals-grand"><dt>${T("total")}</dt><dd>${money(sub)}</dd></div>
+        <div><dt>${T("delivery")}</dt>${fee ? `<dd>${money(fee)}</dd>` : `<dd class="free">${T("free")}</dd>`}</div>
+        <div class="totals-grand"><dt>${T("total")}</dt><dd>${money(Cart.total(sub))}</dd></div>
       </dl>`;
   }
 
@@ -338,6 +413,7 @@
     const n = Cart.count();
     b.textContent = n > 99 ? "99+" : n;
     b.classList.toggle("is-empty", n === 0);
+    b.hidden = n === 0;
     $("#cart-btn").setAttribute("aria-label", `${T("openCart")} (${n})`);
     if (bump && !reducedMotion) { b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump"); }
   }
@@ -381,12 +457,12 @@
       <article class="card${p.inStock ? "" : " is-out"}">
         <a class="card-link" href="${url}" aria-label="${esc(P(p, "name"))}"></a>
         <div class="card-media">
-          <img src="${esc(p.images[0])}" alt="${esc(P(p, "name"))}" loading="lazy" width="500" height="500">
+          <img ${imgAttrs(firstImg(p), { sizes: opts.sizes || CARD_SIZES, w: 500, alt: P(p, "name") })}>
           ${badgesHTML(p)}
           ${XMAS && isOffer(p) && p.inStock ? `<span class="ribbon">🎄 ${T("xmasDeal")}</span>` : ""}
         </div>
         <div class="card-body">
-          <span class="card-cat">${esc(catName(p.category))}</span>
+          ${p.category && p.category !== "other" ? `<span class="card-cat">${esc(catName(p.category))}</span>` : ""}
           <h3 class="card-title">${esc(P(p, "name"))}</h3>
           ${priceHTML(p)}
           ${opts.timer && p.offerEndsAt ? `<div class="offer-timer"><span>⏳ ${T("endsIn")}</span> <b data-ends="${esc(p.offerEndsAt)}T23:59:59+02:00"></b></div>` : ""}
@@ -401,7 +477,7 @@
     if (!btn) return;
     e.preventDefault();
     Cart.add(btn.dataset.add, 1, {});
-    toast(T("added"));
+    addedFeedback(btn);
   });
 
   /* ---------- Countdown timers ---------- */
@@ -502,7 +578,7 @@
     const maxOff = Math.max(0, ...offers.map(discount));
     $("#offers-max").textContent = maxOff ? `${T("upTo")} ${maxOff}% ${T("off")}` : "";
     $("#offers-track").innerHTML = offers.length
-      ? offers.map(p => `<div class="carousel-item">${cardHTML(p, { timer: true })}</div>`).join("")
+      ? offers.map(p => `<div class="carousel-item">${cardHTML(p, { timer: true, sizes: "(max-width: 760px) 46vw, (max-width: 1020px) 31vw, 300px" })}</div>`).join("")
       : `<p class="muted">${T("noOffers")}</p>`;
     initCarousel($("#offers-carousel"));
 
@@ -632,7 +708,8 @@
     $('meta[property="og:description"]')?.setAttribute("content", P(p, "shortDescription"));
     setFabMessage(`${T("waAskProduct")} "${p.name}" (${money(p.price)})`);
 
-    lightboxImgs = p.images;
+    if (!p.images || !p.images.length) p.images = [PLACEHOLDER];
+    lightboxImgs = p.images.map(src => { const id = driveId(src); return id ? driveAt(id, 1600) : src; });
     const variants = p.variants || {};
     const chosen = {};
     let qty = 1;
@@ -647,11 +724,11 @@
       <div class="pd">
         <div class="gallery">
           <div class="gallery-main" id="gallery-main" tabindex="0" aria-label="${T("gallery")}">
-            ${p.images.map((src, i) => `<button type="button" class="gallery-slide" data-i="${i}" aria-label="${T("zoom")} ${i + 1}"><img src="${esc(src)}" alt="${esc(name)} – ${i + 1}" width="800" height="800" ${i ? 'loading="lazy"' : ""}></button>`).join("")}
+            ${p.images.map((src, i) => `<button type="button" class="gallery-slide" data-i="${i}" aria-label="${T("zoom")} ${i + 1}"><img ${imgAttrs(src, { sizes: "(max-width: 860px) 100vw, 600px", w: 800, widths: [400, 600, 800, 1000], lazy: i > 0, alt: `${name} – ${i + 1}`, size: 800 })}${i ? "" : ' fetchpriority="high"'}></button>`).join("")}
           </div>
           ${badgesHTML(p)}
           ${XMAS && isOffer(p) ? `<span class="ribbon ribbon-lg">🎄 ${T("xmasDeal")}</span>` : ""}
-          ${p.images.length > 1 ? `<div class="thumbs" role="tablist">${p.images.map((src, i) => `<button type="button" class="thumb${i ? "" : " is-active"}" data-i="${i}" role="tab" aria-selected="${!i}" aria-label="${T("image")} ${i + 1}"><img src="${esc(src)}" alt="" width="80" height="80" loading="lazy"></button>`).join("")}</div>` : ""}
+          ${p.images.length > 1 ? `<div class="thumbs" role="tablist">${p.images.map((src, i) => `<button type="button" class="thumb${i ? "" : " is-active"}" data-i="${i}" role="tab" aria-selected="${!i}" aria-label="${T("image")} ${i + 1}"><img ${imgAttrs(src, { w: 200, widths: [], size: 80 })}></button>`).join("")}</div>` : ""}
         </div>
 
         <div class="pd-info">
@@ -746,17 +823,20 @@
       $("#add-btn").onclick = () => {
         if (!validVariants()) return;
         Cart.add(p.id, qty, { ...chosen });
-        toast(T("added"));
+        addedFeedback($("#add-btn"));
       };
       $("#buy-wa").onclick = () => {
         if (!validVariants()) return;
         const v = variantText(chosen);
+        const sub = round2(p.price * qty);
         const msg = [
           `🎄 *Quick Order – Sallaty* 🎄`,
           "",
-          `${p.name}${v ? ` (${v})` : ""} × ${qty} = ${money2(p.price * qty)}`,
+          `${p.name}${v ? ` (${v})` : ""} × ${qty} = ${money2(sub)}`,
           "",
-          `*Delivery:* FREE 🚚`,
+          `*Subtotal:* ${money2(sub)}`,
+          deliveryLine(sub),
+          `*Total:* ${money2(sub + deliveryFor(sub))}`,
           `*Payment:* Cash on delivery`,
           "",
           "Please confirm my order. My name and address:"
@@ -787,6 +867,13 @@
   ];
   const formState = { name: "", phone: "", gov: "", city: "", address: "", notes: "" };
   let checkoutBuilt = false;
+
+  // WhatsApp message line describing delivery (always English, for the shop)
+  function deliveryLine(sub) {
+    const fee = deliveryFor(sub), goal = DELIVERY_RULES.FREE_THRESHOLD;
+    if (fee) return `*Delivery:* ${money2(fee)} (free delivery from ${money2(goal)} – ${money2(amountToFree(sub))} away)`;
+    return goal > 0 ? `*Delivery:* FREE 🚚 (order of ${money2(goal)} or more)` : "*Delivery:* FREE 🚚";
+  }
 
   function normalizePhone(raw) {
     let d = String(raw).replace(/\D/g, "");
@@ -852,7 +939,7 @@
                 <textarea id="f-notes" name="notes" rows="2" placeholder="${T("notesPh")}"></textarea>
               </div>
               <ul class="pd-perks pd-perks-sm">
-                <li>${ICON.truck}<span><b>${T("freeDelivery")}</b></span></li>
+                <li>${ICON.truck}<span><b>${T("freeDelivery")}</b><small>${T("deliveryAllLebanon")}</small></span></li>
                 <li>${ICON.cash}<span><b>${T("cod")}</b></span></li>
               </ul>
               <button class="btn btn-wa btn-xl btn-block" type="submit">${ICON.whatsapp}<span>${T("sendOrderWa")}</span></button>
@@ -918,8 +1005,8 @@
       ...lines.map((l, i) => `${i + 1}. ${l.product.name}${Object.keys(l.variants || {}).length ? ` (${variantText(l.variants)})` : ""} × ${l.qty} = ${money2(l.lineTotal)}`),
       "",
       `*Subtotal:* ${money2(sub)}`,
-      "*Delivery:* FREE 🚚",
-      `*Total:* ${money2(sub)}`,
+      deliveryLine(sub),
+      `*Total:* ${money2(Cart.total(sub))}`,
       "*Payment:* Cash on delivery"
     ].join("\n");
 
