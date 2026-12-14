@@ -25,7 +25,7 @@ const CONFIG = {
   // Below that, FEE is added to the order. Change these two numbers any time –
   // every text on the site and the WhatsApp message update automatically.
   DELIVERY: {
-    FEE: 3,              // normal delivery fee (in CURRENCY)
+    FEE: 4,              // normal delivery fee (in CURRENCY)
     FREE_THRESHOLD: 30   // free delivery from this subtotal and up
   },
 
